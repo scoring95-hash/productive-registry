@@ -1,12 +1,11 @@
 // Customize Tab: Extreme modularity, preset switcher, multi-profile manager,
-// custom labels, blocks/categories/habits/24h budget editors, notifications, PWA install & JSON backup.
+// custom labels, blocks/categories/habits/24h budget editors, notifications & JSON backup.
 
 import {
   icon, esc, MODULE_META, DAY_NAMES_FULL, formatHours, hexWithAlpha,
 } from './constants.js';
 import { PRESET_LIST } from './presets.js';
 import { computeBudgetTotals } from './engine.js';
-import { pwaManager } from './pwa.js';
 import { notificationsSupported, getPermissionState } from './notifications.js';
 
 export function renderCustomizeView(profile, store) {
@@ -17,44 +16,11 @@ export function renderCustomizeView(profile, store) {
   const budWk = computeBudgetTotals(profile, 'weekday');
   const budWe = computeBudgetTotals(profile, 'weekend');
   const perm = getPermissionState();
-  const canInstall = pwaManager.canPromptInstall();
-  const isIOS = pwaManager.isIOS();
 
   return `
     <div class="stack view-enter" style="gap:16px;">
 
-      <!-- 1. Install App (PWA) & Offline Status -->
-      <section class="card stack">
-        <div class="row-between" style="flex-wrap:wrap;gap:10px;">
-          <div class="card-title-group">
-            <h2 class="card-title">${icon('smartphone', 'icon-sm')} Install App & Offline Access</h2>
-            <p class="card-subtitle">
-              ${pwaManager.installed
-                ? 'Running as an installed standalone app · 100% local & offline-ready.'
-                : 'Install Productive Registry to your home screen or desktop for instant offline access.'}
-            </p>
-          </div>
-          <div class="row-wrap">
-            ${pwaManager.installed
-              ? `<span class="chip chip-good">${icon('check', 'icon-sm')} Installed</span>`
-              : canInstall
-              ? `<button type="button" class="btn btn-primary btn-sm" data-action="install-pwa">${icon('download', 'icon-sm')} Install App</button>`
-              : `<span class="chip chip-accent">Offline Ready</span>`}
-          </div>
-        </div>
-        ${!pwaManager.installed ? `
-          <div class="card-subtle small" style="display:flex;align-items:flex-start;gap:10px;">
-            <span style="color:var(--info);margin-top:2px;">${icon(isIOS ? 'share' : 'info', 'icon-sm')}</span>
-            <span>
-              ${isIOS
-                ? '<strong>iOS Tip:</strong> Open in Safari, tap <strong>Share</strong> → <strong>Add to Home Screen</strong> to install Productive Registry in standalone fullscreen mode.'
-                : 'On <strong>Android/Chrome/Edge</strong>, tap <strong>Install App</strong> above or use your browser menu → <em>Install app</em>. On <strong>iPhone/iPad Safari</strong>, tap <strong>Share</strong> → <em>Add to Home Screen</em>.'}
-            </span>
-          </div>
-        ` : ''}
-      </section>
-
-      <!-- 2. Multi-Profile Manager -->
+      <!-- 1. Multi-Profile Manager -->
       <section class="card stack">
         <div class="card-head" style="margin-bottom:2px;">
           <div class="card-title-group">

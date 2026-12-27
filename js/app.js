@@ -96,7 +96,6 @@ function renderShell() {
   }
   const activeTabMeta = tabs.find((t) => t.id === ui.tab) || tabs[0];
   const presetMeta = PRESET_LIST.find((p) => p.id === profile.presetId) || PRESET_LIST[4];
-  const canInstall = pwaManager.canPromptInstall();
   const isOffline = pwaManager.isOffline();
 
   let viewHtml = '';
@@ -141,7 +140,7 @@ function renderShell() {
 
   const updateBanner = pwaManager.waitingWorker ? `
     <div class="advisor-item tone-info" style="margin-bottom:4px;">
-      <span class="small bold">An updated version of Productive Registry is ready offline.</span>
+      <span class="small bold">An updated version of Productive Registry is ready.</span>
       <button type="button" class="btn btn-sm btn-primary" data-action="apply-sw-update">Reload Now</button>
     </div>
   ` : '';
@@ -168,11 +167,6 @@ function renderShell() {
         <nav class="sidebar-nav">${sidebarNav}</nav>
 
         <div class="sidebar-footer">
-          ${canInstall ? `
-            <button type="button" class="btn btn-primary btn-sm" style="width:100%;" data-action="install-pwa">
-              ${icon('download', 'icon-sm')} Install App
-            </button>
-          ` : ''}
           <div class="theme-pills" role="group" aria-label="Theme">
             <button type="button" class="theme-pill ${store.data.theme === 'light' ? 'active' : ''}" data-action="set-theme" data-theme="light" title="Light theme">${icon('sun', 'icon-sm')}</button>
             <button type="button" class="theme-pill ${store.data.theme === 'dark' ? 'active' : ''}" data-action="set-theme" data-theme="dark" title="Dark theme">${icon('moon', 'icon-sm')}</button>
@@ -193,7 +187,6 @@ function renderShell() {
 
           <div class="topbar-actions">
             ${isOffline ? `<span class="offline-dot-chip">${icon('wifiOff', 'icon-sm')} Offline</span>` : ''}
-            ${canInstall ? `<button type="button" class="btn btn-sm btn-primary" data-action="install-pwa">${icon('download', 'icon-sm')} Install</button>` : ''}
             <button type="button" class="icon-btn mobile-profile-btn" data-action="open-profile-switcher" aria-label="Switch profile">
               ${icon('users', 'icon')}
             </button>
@@ -1565,13 +1558,7 @@ document.addEventListener('click', async (e) => {
       break;
     }
 
-    // PWA Install & Updates
-    case 'install-pwa': {
-      const out = await pwaManager.promptInstall();
-      if (out === 'accepted') toast('Installed Productive Registry!', 'good');
-      else if (out === 'unavailable') toast('Use browser menu → Install App or Share → Add to Home Screen');
-      break;
-    }
+    // Silent Service Worker Updates
     case 'apply-sw-update':
       pwaManager.applyUpdate();
       break;

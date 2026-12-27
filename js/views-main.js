@@ -39,7 +39,7 @@ export function renderOnboarding(selectedPresetId = 'jee-boards', customName = '
             <img src="./icons/icon-96.png" alt="" class="brand-mark" width="34" height="34">
             <div class="brand-text">
               <span class="brand-name">Productive Registry</span>
-              <span class="brand-sub">Offline-first · 100% Local</span>
+              <span class="brand-sub">Web App · Local &amp; Private</span>
             </div>
           </div>
           <button type="button" class="btn btn-secondary btn-sm" data-action="open-import">

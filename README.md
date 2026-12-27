@@ -1,11 +1,11 @@
 # Productive Registry
 
-A universal, modular, offline-first Progressive Web App (PWA) for daily discipline, routines, and goal tracking—built so anyone can use it, from Class 5–9 learners and Board/JEE aspirants to non-students building daily habits and skills.
+A universal, modular **website** for daily discipline, routines, and goal tracking—built so anyone can use it in any browser, from Class 5–9 learners and Board/JEE aspirants to non-students building daily habits and skills.
 
 ## Features
 
-- **100% Local & Offline-First:** All data stays in browser `localStorage` with full **JSON Export / Import** (single profile or full multi-profile backup). Precached via Service Worker (`sw.js`) for instant offline launches.
-- **Installable PWA:** Valid `manifest.json`, custom PNG/SVG icons (including maskable & Apple touch icons), `beforeinstallprompt` **Install App** button, and an iOS Safari *Add to Home Screen* tip.
+- **Fast Website with Silent Offline Caching:** All data stays in browser `localStorage` with full **JSON Export / Import** (single profile or full multi-profile backup). Static assets are silently cached via Service Worker (`sw.js`) so the site still loads reliably on flaky or offline connections without intrusive install prompts.
+- **Zero-Friction Browser Experience:** No install banners or Home Screen popups—just bookmark and open from any desktop or mobile browser.
 - **5 Smart Onboarding Presets** (switchable anytime without losing data):
   1. **JEE / Competitive + Class 12 Boards** — PCM + English + PE, PW lecture cap (max 2/day) + Same-Day DPP gate, 3-Block routine, 80/20 Class 12 vs. Class 11 Bridge tracker, 3-Phase year roadmap, 14-day flexible Test-Lock, Error Log, Gym (4–6 PM), Sleep (8–9 hrs), and Tech/AI cap.
   2. **Boards Only (Class 10 or 11–12)** — NCERT chapter tracker, sample papers & answer-writing tracker, revision queue, and exam countdowns.

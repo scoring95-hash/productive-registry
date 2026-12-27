@@ -1,5 +1,5 @@
 // Productive Registry — Service Worker (100% Offline App Shell)
-const CACHE_NAME = 'productive-registry-v1.0.2';
+const CACHE_NAME = 'productive-registry-v1.1.0';
 
 const PRECACHE_ASSETS = [
   './',
