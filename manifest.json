@@ -1,0 +1,71 @@
+{
+  "name": "Productive Registry",
+  "short_name": "Registry",
+  "description": "Universal, modular, offline-first PWA for daily discipline, routines, study or skill tracking, and adaptive goal optimization.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#0f2c27",
+  "theme_color": "#0f2c27",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["productivity", "education", "lifestyle"],
+  "icons": [
+    {
+      "src": "./icons/icon-96.png",
+      "sizes": "96x96",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Today's Plan",
+      "short_name": "Today",
+      "description": "Open daily blocks, energy check-in, and focus timer",
+      "url": "./#today",
+      "icons": [{ "src": "./icons/icon-96.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "Quick Log",
+      "short_name": "Quick Log",
+      "description": "Fast slide-up logging for tasks, habits, or practice",
+      "url": "./#quick-log",
+      "icons": [{ "src": "./icons/icon-96.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "Customize App",
+      "short_name": "Customize",
+      "description": "Toggle modules, switch presets, or manage profiles",
+      "url": "./#customize",
+      "icons": [{ "src": "./icons/icon-96.png", "sizes": "96x96", "type": "image/png" }]
+    }
+  ]
+}

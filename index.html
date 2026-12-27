@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Productive Registry</title>
+  <meta name="description" content="Universal, modular, offline-first PWA for daily discipline, routines, study or skill tracking, and adaptive goal optimization.">
+  <meta name="theme-color" content="#0f2c27">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Registry">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+  <div id="app"></div>
+
+  <!-- Slide-up Drawer / Modal (uses native <dialog>) -->
+  <dialog id="sheet-dialog" class="sheet" aria-modal="true" aria-labelledby="sheet-title">
+    <div class="sheet-inner">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h2 id="sheet-title" class="sheet-title">Panel</h2>
+        <button type="button" class="icon-btn icon-btn-sm" id="sheet-close-btn" aria-label="Close panel">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div id="sheet-body" class="sheet-body"></div>
+      <div id="sheet-footer" class="sheet-footer hidden"></div>
+    </div>
+  </dialog>
+
+  <input type="file" id="import-file-input" accept=".json,application/json" class="hidden" aria-hidden="true">
+
+  <noscript>
+    <div style="padding:2rem;font-family:sans-serif;max-width:520px;margin:4rem auto;background:#fff;border-radius:16px;border:1px solid #ddd;">
+      <h1>Productive Registry</h1>
+      <p>Please enable JavaScript to use this offline-first daily discipline &amp; routine app.</p>
+    </div>
+  </noscript>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
