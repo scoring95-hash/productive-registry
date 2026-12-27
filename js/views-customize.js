@@ -7,6 +7,7 @@ import {
 import { PRESET_LIST } from './presets.js';
 import { computeBudgetTotals } from './engine.js';
 import { notificationsSupported, getPermissionState } from './notifications.js';
+import { getJarvisConfig } from './jarvis.js';
 
 export function renderCustomizeView(profile, store) {
   const activeTheme = store.data.theme;
@@ -16,9 +17,49 @@ export function renderCustomizeView(profile, store) {
   const budWk = computeBudgetTotals(profile, 'weekday');
   const budWe = computeBudgetTotals(profile, 'weekend');
   const perm = getPermissionState();
+  const user = store.user;
+  const legacyCount = user ? store.getLegacyLocalProfiles().length : 0;
+  const syncLabel =
+    store.syncState === 'syncing' ? 'Syncing…'
+    : store.syncState === 'loading' ? 'Loading…'
+    : store.syncState === 'error' ? 'Sync issue'
+    : store.syncState === 'synced' ? 'Synced across devices'
+    : 'Not signed in';
+  const syncChipCls =
+    store.syncState === 'synced' ? 'chip-good'
+    : store.syncState === 'error' ? 'chip-danger'
+    : 'chip-info';
 
   return `
     <div class="stack view-enter" style="gap:16px;">
+
+      <!-- 0. Account & Cross-Device Sync -->
+      <section class="card stack">
+        <div class="row-between" style="flex-wrap:wrap;gap:10px;">
+          <div class="card-title-group">
+            <h2 class="card-title">${icon('user', 'icon-sm')} Account &amp; Sync</h2>
+            <p class="card-subtitle">
+              ${user
+                ? `${esc(user.displayName || 'Google Account')} · ${esc(user.email || '')}`
+                : 'Sign in with Google to keep your profiles and routines synced across phone and laptop.'}
+            </p>
+          </div>
+          <div class="row-wrap">
+            ${user ? `
+              <span class="chip ${syncChipCls}">${icon(store.syncState === 'synced' ? 'check' : 'info', 'icon-sm')} ${syncLabel}</span>
+              <button type="button" class="btn btn-sm btn-secondary" data-action="sign-out-google">Sign out</button>
+            ` : `
+              <button type="button" class="btn btn-sm btn-primary" data-action="sign-in-google">Sign in with Google</button>
+            `}
+          </div>
+        </div>
+        ${legacyCount > 0 ? `
+          <div class="advisor-item tone-good">
+            <span class="small bold">${legacyCount} previous local profile${legacyCount === 1 ? '' : 's'} found in this browser.</span>
+            <button type="button" class="btn btn-sm btn-primary" data-action="import-legacy-local">Import to Account</button>
+          </div>
+        ` : ''}
+      </section>
 
       <!-- 1. Multi-Profile Manager -->
       <section class="card stack">
@@ -398,11 +439,51 @@ export function renderCustomizeView(profile, store) {
         ` : ''}
       </section>
 
-      <!-- 13. Data & LocalStorage Backup -->
+      <!-- 12b. Optional OpenJarvis Local AI Coach -->
+      ${(() => {
+        const jCfg = getJarvisConfig();
+        return `
+      <section class="card stack">
+        <div class="row-between" style="flex-wrap:wrap;gap:10px;">
+          <div class="card-title-group">
+            <h2 class="card-title">${icon('sparkles', 'icon-sm')} OpenJarvis Local AI Coach (Optional)</h2>
+            <p class="card-subtitle">Connect your own OpenJarvis server for private, context-aware coaching. Saved on this device only.</p>
+          </div>
+          <label class="switch" aria-label="Toggle OpenJarvis AI Coach">
+            <input type="checkbox" data-action="toggle-jarvis" ${jCfg.enabled ? 'checked' : ''}>
+            <span class="switch-track"></span>
+          </label>
+        </div>
+        ${jCfg.enabled ? `
+          <div class="input-row stack-mobile">
+            <label class="field">
+              <span class="field-label">OpenJarvis Server URL</span>
+              <input type="url" class="input" id="jv-endpoint" value="${esc(jCfg.endpoint)}" placeholder="http://localhost:8000" data-action="jarvis-field" data-key="endpoint">
+            </label>
+            <label class="field">
+              <span class="field-label">Model (optional override)</span>
+              <input type="text" class="input" id="jv-model" value="${esc(jCfg.model)}" placeholder="auto (server default)" data-action="jarvis-field" data-key="model">
+            </label>
+          </div>
+          <label class="field">
+            <span class="field-label">Bearer Token (optional, kept only on this browser)</span>
+            <input type="password" class="input" id="jv-token" value="${esc(jCfg.apiKey)}" placeholder="Leave blank if local server has no auth" data-action="jarvis-field" data-key="apiKey">
+          </label>
+          <div class="row-wrap">
+            <button type="button" class="btn btn-sm btn-secondary" data-action="test-jarvis">Test Connection</button>
+            <button type="button" class="btn btn-sm btn-primary" data-action="open-jarvis-coach">${icon('sparkles', 'icon-sm')} Open AI Coach</button>
+          </div>
+          <p class="xs muted" style="margin:0;">Tip: On mobile over HTTPS, point this URL to an HTTPS tunnel (e.g. Cloudflare Tunnel or Tailscale) to your computer running OpenJarvis. You can also install the <code>skills/productive-registry</code> skill from the repository.</p>
+        ` : ''}
+      </section>
+        `;
+      })()}
+
+      <!-- 13. Data & Backup -->
       <section class="card stack">
         <div class="card-title-group">
-          <h2 class="card-title">${icon('download', 'icon-sm')} Data & Backup (100% localStorage)</h2>
-          <p class="card-subtitle">Currently storing ${store.getStorageSizeKB()} KB locally in your browser. Zero cloud tracking.</p>
+          <h2 class="card-title">${icon('download', 'icon-sm')} Data &amp; Backup</h2>
+          <p class="card-subtitle">Profile size: ${store.getStorageSizeKB()} KB. Export JSON anytime to keep a personal copy or share a template layout.</p>
         </div>
         <div class="row-wrap">
           <button type="button" class="btn btn-sm btn-primary" data-action="export-json" data-scope="all">${icon('download', 'icon-sm')} Export Full Backup</button>

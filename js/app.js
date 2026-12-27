@@ -6,6 +6,10 @@ import {
 } from './constants.js';
 import { PRESET_LIST, applyPresetSafely } from './presets.js';
 import { store } from './state.js';
+import { signInWithGoogle, signOutUser } from './firebase.js';
+import {
+  getJarvisConfig, saveJarvisConfig, testJarvisConnection, askJarvis,
+} from './jarvis.js';
 import {
   getDueRecallCards, scheduleNextRecall, getRolloverCandidates, getDeferredTasks,
 } from './engine.js';
@@ -30,8 +34,10 @@ const ui = {
   recallFilter: 'due',
   recallFlipped: false,
   budgetViewDay: null,
-  importMode: 'replace',
+  importMode: 'merge',
   sheetOnSubmit: null,
+  signInError: '',
+  needsStandalone: false,
 };
 
 const appEl = document.getElementById('app');
@@ -81,11 +87,33 @@ function getEnabledTabs(profile) {
   return tabs;
 }
 
+async function ensureSignedIn() {
+  if (store.isAuthenticated()) return true;
+  const res = await signInWithGoogle();
+  if (!res.ok) {
+    ui.signInError = res.message || 'Sign-in cancelled or blocked.';
+    ui.needsStandalone = Boolean(res.needsStandalone);
+    renderShell();
+    toast('Sign in with Google to save & sync', 'warn');
+    return false;
+  }
+  ui.signInError = '';
+  ui.needsStandalone = false;
+  return true;
+}
+
 function renderShell() {
   document.documentElement.setAttribute('data-theme', store.data.theme || 'light');
 
   if (!store.data.onboarded || !store.getActiveProfile()) {
-    appEl.innerHTML = renderOnboarding(ui.onboardPreset, ui.onboardName);
+    const legacyCount = store.user ? store.getLegacyLocalProfiles().length : 0;
+    appEl.innerHTML = renderOnboarding(ui.onboardPreset, ui.onboardName, {
+      user: store.user,
+      syncState: store.syncState,
+      legacyCount,
+      signInError: ui.signInError,
+      needsStandalone: ui.needsStandalone,
+    });
     return;
   }
 
@@ -284,14 +312,18 @@ function openQuickLogSheet() {
   const mods = profile.modules;
   const labels = profile.labels;
 
+  const isNonStudent = profile.presetId === 'discipline-lifestyle';
   const actions = [];
   if (mods.blocks) actions.push({ label: 'Add Task to Today', sub: 'Line up inside a daily block', icon: 'check', fn: () => openAddTaskSheet() });
-  if (mods.guardrail) actions.push({ label: `Log ${labels.consumeLabel}`, sub: 'Track lecture, class, podcast or book', icon: 'headphones', fn: () => openGuardrailSheet('consume') });
-  if (mods.guardrail) actions.push({ label: `Log ${labels.produceLabel}`, sub: 'DPP, written answer, or practice rep', icon: 'bolt', fn: () => openGuardrailSheet('produce') });
+  if (mods.guardrail) actions.push({ label: `Log ${labels.consumeLabel}`, sub: isNonStudent ? 'Podcast, book, Tech/AI, or tutorial' : 'Reading, session, or media input', icon: 'headphones', fn: () => openGuardrailSheet('consume') });
+  if (mods.guardrail) actions.push({ label: `Log ${labels.produceLabel}`, sub: isNonStudent ? 'Deliberate practice rep or takeaway note' : 'Practice set, answers, or active output', icon: 'bolt', fn: () => openGuardrailSheet('produce') });
   if (mods.trackers) actions.push({ label: `Add ${labels.trackerUnit}`, sub: `Add to ${labels.trackers}`, icon: 'target', fn: () => openTrackerEditorSheet(null) });
   if (mods.recall) actions.push({ label: `Add ${labels.recall} Card`, sub: 'Auto-scheduled spaced repetition', icon: 'brain', fn: () => openAddRecallSheet() });
   if (mods.logs) actions.push({ label: `Add ${labels.logTitle}`, sub: 'Record score or practice reflection', icon: 'clipboard', fn: () => openAddLogSheet() });
   actions.push({ label: 'Start Focus Timer', sub: 'Pomodoro or stopwatch session', icon: 'play', fn: () => openStartTimerSheet() });
+  if (getJarvisConfig().enabled) {
+    actions.push({ label: 'Ask OpenJarvis Coach', sub: 'Private check-in with your local server', icon: 'sparkles', fn: () => openJarvisCoachSheet() });
+  }
 
   openSheet(
     'Quick Log',
@@ -313,6 +345,48 @@ function openQuickLogSheet() {
         btn.addEventListener('click', () => {
           actions[Number(btn.dataset.qlIdx)].fn();
         });
+      });
+    }
+  );
+}
+
+function openJarvisCoachSheet() {
+  const profile = store.getActiveProfile();
+  const cfg = getJarvisConfig();
+  openSheet(
+    'OpenJarvis Coach',
+    `
+      <div class="xs muted">Connected to <code>${esc(cfg.endpoint)}</code>${cfg.model ? ` · model: <code>${esc(cfg.model)}</code>` : ''}</div>
+      <div class="pill-toggle-group">
+        <button type="button" class="btn btn-xs btn-secondary" data-jv-quick="Give me a concise 3-bullet morning briefing for today based on my current snapshot.">Morning briefing</button>
+        <button type="button" class="btn btn-xs btn-secondary" data-jv-quick="I feel low energy today. Give me a realistic Minimum Viable Day plan to protect my streak.">MVD rescue plan</button>
+        <button type="button" class="btn btn-xs btn-secondary" data-jv-quick="Analyze my balance between input and active practice and suggest one immediate next step.">Check balance</button>
+      </div>
+      <label class="field">
+        <span class="field-label">Ask your coach</span>
+        <textarea class="textarea" id="jv-prompt" placeholder="What should I prioritize next?"></textarea>
+      </label>
+      <div id="jv-output" class="card-subtle small hidden" style="white-space:pre-wrap;line-height:1.5;"></div>
+    `,
+    `<button type="button" class="btn btn-secondary" id="jv-close">Close</button>
+     <button type="button" class="btn btn-primary" id="jv-send">${icon('sparkles', 'icon-sm')} Ask Coach</button>`,
+    (body, footer) => {
+      const promptEl = body.querySelector('#jv-prompt');
+      const outEl = body.querySelector('#jv-output');
+      const sendBtn = footer.querySelector('#jv-send');
+      footer.querySelector('#jv-close').addEventListener('click', closeSheet);
+      body.querySelectorAll('[data-jv-quick]').forEach((b) => {
+        b.addEventListener('click', () => { promptEl.value = b.dataset.jvQuick; });
+      });
+      sendBtn.addEventListener('click', async () => {
+        const text = promptEl.value.trim();
+        if (!text) return toast('Enter a question first', 'warn');
+        sendBtn.disabled = true;
+        outEl.classList.remove('hidden');
+        outEl.textContent = 'Thinking with OpenJarvis…';
+        const res = await askJarvis(text, profile, store);
+        sendBtn.disabled = false;
+        outEl.textContent = res.ok ? res.reply : `Error: ${res.error}`;
       });
     }
   );
@@ -372,14 +446,19 @@ function openNewProfileSheet() {
      <button type="button" class="btn btn-primary" id="np-save">Create Profile</button>`,
     (body, footer) => {
       footer.querySelector('#np-cancel').addEventListener('click', closeSheet);
-      footer.querySelector('#np-save').addEventListener('click', () => {
+      footer.querySelector('#np-save').addEventListener('click', async () => {
         const name = body.querySelector('#np-name').value.trim();
         const preset = body.querySelector('#np-preset').value;
-        store.createAndActivateProfile(preset, name);
-        ui.tab = 'today';
-        closeSheet();
-        window.scrollTo(0, 0);
-        toast('New profile ready', 'good');
+        if (!(await ensureSignedIn())) return;
+        try {
+          await store.createAndActivateProfile(preset, name);
+          ui.tab = 'today';
+          closeSheet();
+          window.scrollTo(0, 0);
+          toast('New profile ready & synced', 'good');
+        } catch (err) {
+          toast(err?.message || 'Could not create profile', 'warn');
+        }
       });
     }
   );
@@ -1155,15 +1234,24 @@ importInputEl.addEventListener('change', (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = () => {
-    const res = store.importJSON(String(reader.result || ''), ui.importMode);
-    importInputEl.value = '';
-    if (res.ok) {
-      closeSheet();
-      ui.tab = 'today';
-      toast(`Imported ${res.count} profile${res.count === 1 ? '' : 's'}`, 'good');
-    } else {
-      toast(res.error || 'Import failed', 'warn');
+  reader.onload = async () => {
+    if (!(await ensureSignedIn())) {
+      importInputEl.value = '';
+      return;
+    }
+    try {
+      const res = await store.importJSON(String(reader.result || ''), ui.importMode);
+      importInputEl.value = '';
+      if (res.ok) {
+        closeSheet();
+        ui.tab = 'today';
+        toast(`Imported & synced ${res.count} profile${res.count === 1 ? '' : 's'}`, 'good');
+      } else {
+        toast(res.error || 'Import failed', 'warn');
+      }
+    } catch (err) {
+      importInputEl.value = '';
+      toast(err?.message || 'Import failed', 'warn');
     }
   };
   reader.readAsText(file);
@@ -1212,6 +1300,37 @@ document.addEventListener('click', async (e) => {
   const profile = store.getActiveProfile();
 
   switch (action) {
+    // Auth & Legacy Import
+    case 'sign-in-google': {
+      const ok = await ensureSignedIn();
+      if (ok) toast('Signed in with Google', 'good');
+      break;
+    }
+    case 'sign-out-google': {
+      if (window.confirm('Sign out of Google on this device? Your synced data stays safely in your account.')) {
+        await signOutUser();
+        ui.tab = 'today';
+        toast('Signed out');
+      }
+      break;
+    }
+    case 'import-legacy-local': {
+      if (!(await ensureSignedIn())) break;
+      try {
+        const res = await store.importLegacyLocalProfiles();
+        if (res.ok) {
+          ui.tab = 'today';
+          window.scrollTo(0, 0);
+          toast(`Imported ${res.count} profile${res.count === 1 ? '' : 's'} to your account`, 'good');
+        } else {
+          toast(res.error || 'No local profiles found', 'warn');
+        }
+      } catch (err) {
+        toast(err?.message || 'Import failed', 'warn');
+      }
+      break;
+    }
+
     // Onboarding
     case 'pick-preset':
       ui.onboardPreset = el.dataset.preset;
@@ -1220,10 +1339,15 @@ document.addEventListener('click', async (e) => {
     case 'finish-onboarding': {
       const inp = document.getElementById('onboard-profile-name');
       ui.onboardName = inp ? inp.value.trim() : '';
-      store.createAndActivateProfile(ui.onboardPreset, ui.onboardName);
-      ui.tab = 'today';
-      window.scrollTo(0, 0);
-      toast('Welcome to Productive Registry', 'good');
+      if (!(await ensureSignedIn())) break;
+      try {
+        await store.createAndActivateProfile(ui.onboardPreset, ui.onboardName);
+        ui.tab = 'today';
+        window.scrollTo(0, 0);
+        toast('Welcome to Productive Registry', 'good');
+      } catch (err) {
+        toast(err?.message || 'Could not create profile', 'warn');
+      }
       break;
     }
 
@@ -1267,7 +1391,7 @@ document.addEventListener('click', async (e) => {
       const next = window.prompt('Rename profile:', target.name);
       if (next && next.trim()) {
         target.name = next.trim();
-        store.save();
+        store.save(true, target);
         toast('Profile renamed');
       }
       break;
@@ -1275,9 +1399,13 @@ document.addEventListener('click', async (e) => {
     case 'delete-profile': {
       const target = store.data.profiles.find((p) => p.id === el.dataset.profileId);
       if (!target) break;
-      if (window.confirm(`Delete profile "${target.name}" and its local data?`)) {
-        store.deleteProfile(target.id);
-        toast('Profile deleted');
+      if (window.confirm(`Delete profile "${target.name}" from your account?`)) {
+        try {
+          await store.deleteProfile(target.id);
+          toast('Profile deleted');
+        } catch (err) {
+          toast(err?.message || 'Delete failed', 'warn');
+        }
       }
       break;
     }
@@ -1558,6 +1686,25 @@ document.addEventListener('click', async (e) => {
       break;
     }
 
+    // OpenJarvis Local AI Coach
+    case 'test-jarvis': {
+      const endpoint = document.getElementById('jv-endpoint')?.value || getJarvisConfig().endpoint;
+      const model = document.getElementById('jv-model')?.value ?? getJarvisConfig().model;
+      const apiKey = document.getElementById('jv-token')?.value ?? getJarvisConfig().apiKey;
+      saveJarvisConfig({ endpoint, model, apiKey });
+      toast('Testing OpenJarvis…');
+      const res = await testJarvisConnection({ endpoint, model, apiKey });
+      if (res.ok) {
+        toast(`Connected!${res.models.length ? ` (${res.models.length} model${res.models.length === 1 ? '' : 's'})` : ''}`, 'good');
+      } else {
+        toast(res.error || 'Connection failed', 'warn');
+      }
+      break;
+    }
+    case 'open-jarvis-coach':
+      openJarvisCoachSheet();
+      break;
+
     // Silent Service Worker Updates
     case 'apply-sw-update':
       pwaManager.applyUpdate();
@@ -1585,9 +1732,14 @@ document.addEventListener('click', async (e) => {
       }
       break;
     case 'reset-all-data':
-      if (window.confirm('Delete ALL profiles and data from localStorage? Consider exporting a JSON backup first.')) {
-        localStorage.removeItem('productive_registry_v2');
-        window.location.reload();
+      if (window.confirm('Delete ALL profiles from your account? Consider exporting a JSON backup first.')) {
+        try {
+          await store.clearAllProfiles();
+          ui.tab = 'today';
+          toast('All profiles cleared');
+        } catch (err) {
+          toast(err?.message || 'Could not clear profiles', 'warn');
+        }
       }
       break;
   }
@@ -1597,6 +1749,18 @@ document.addEventListener('change', (e) => {
   const el = e.target;
   const action = el.dataset?.action;
   if (!action) return;
+
+  if (action === 'toggle-jarvis') {
+    saveJarvisConfig({ enabled: el.checked });
+    renderShell();
+    toast(el.checked ? 'OpenJarvis Coach enabled' : 'OpenJarvis Coach hidden');
+    return;
+  }
+  if (action === 'jarvis-field') {
+    saveJarvisConfig({ [el.dataset.key]: el.value });
+    return;
+  }
+
   const profile = store.getActiveProfile();
   if (!profile) return;
 
@@ -1654,7 +1818,7 @@ timerEngine.onFinish = (t) => {
   renderShell();
 };
 
-// Hash shortcut support from manifest.json shortcuts
+// Hash shortcut support
 function handleHashShortcut() {
   const hash = (window.location.hash || '').replace('#', '');
   if (hash === 'quick-log' && store.data.onboarded) {
@@ -1664,7 +1828,7 @@ function handleHashShortcut() {
   }
 }
 
-// Re-render on store or PWA state changes
+// Re-render on store or service worker state changes
 store.subscribe(() => renderShell());
 pwaManager.onChange = () => renderShell();
 
@@ -1677,6 +1841,7 @@ window.addEventListener('hashchange', () => {
 });
 timerEngine.resumeIfActive();
 renderShell();
+store.initAuthSync();
 
 // Minute-interval local notification scheduler
 setInterval(checkScheduledReminders, 30000);

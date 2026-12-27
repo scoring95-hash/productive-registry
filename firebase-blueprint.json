@@ -1,0 +1,96 @@
+{
+  "entities": {
+    "RegistryProfile": {
+      "title": "Registry Profile",
+      "description": "A user-owned Productive Registry profile storing its modular config, blocks, categories, trackers, tasks, recall cards, logs, habits, time budget, and daily records.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the profile owner.",
+          "maxLength": 128
+        },
+        "profileId": {
+          "type": "string",
+          "description": "Stable profile identifier matching the document ID.",
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the profile.",
+          "maxLength": 60
+        },
+        "presetId": {
+          "type": "string",
+          "description": "Active preset template identifier.",
+          "maxLength": 40,
+          "pattern": "^[a-z-]+$"
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "description": "Schema version number for client migrations."
+        },
+        "payloadJson": {
+          "type": "string",
+          "description": "JSON-serialized profile configuration and history (modules, labels, features, rules, blocks, categories, trackerItems, roadmap, habits, budget, tasks, recallCards, logs, examCountdowns, samplePapers, mistakeTags, logCategories, dailyLogs).",
+          "maxLength": 900000
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO or YYYY-MM-DD creation date string.",
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp of the latest sync write.",
+          "maxLength": 40
+        }
+      },
+      "required": ["ownerId", "profileId", "name", "presetId", "schemaVersion", "payloadJson", "updatedAt"]
+    },
+    "UserPreferences": {
+      "title": "User Preferences",
+      "description": "Per-user cross-device UI preferences such as theme, active profile, and notification toggles.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "maxLength": 128
+        },
+        "theme": {
+          "type": "string",
+          "description": "Active color theme: light, dark, or focus.",
+          "maxLength": 16
+        },
+        "activeProfileId": {
+          "type": "string",
+          "description": "Currently selected profile ID for this user.",
+          "maxLength": 100
+        },
+        "notificationsJson": {
+          "type": "string",
+          "description": "JSON-serialized local reminder preferences.",
+          "maxLength": 4000
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp of the latest preference update.",
+          "maxLength": 40
+        }
+      },
+      "required": ["ownerId", "theme", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/profiles/{profileId}": {
+      "schema": "RegistryProfile",
+      "description": "Private per-user Productive Registry profiles synced across devices."
+    },
+    "/userPreferences/{userId}": {
+      "schema": "UserPreferences",
+      "description": "Private per-user UI preferences keyed by Firebase Auth UID."
+    }
+  }
+}

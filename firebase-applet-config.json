@@ -1,0 +1,11 @@
+{
+  "apiKey": "AIzaSyBKbMUqyEcyjlmUjX9wX30vjwfATVBTYQA",
+  "appId": "1:273318509050:web:a353798b35b49d40794c43",
+  "authDomain": "turnkey-arcana-ftpdm.firebaseapp.com",
+  "messagingSenderId": "273318509050",
+  "projectId": "turnkey-arcana-ftpdm",
+  "projectNumber": "273318509050",
+  "storageBucket": "turnkey-arcana-ftpdm.firebasestorage.app",
+  "version": "2",
+  "firestoreDatabaseId": "productive-registry-db"
+}

@@ -1,5 +1,5 @@
 // Productive Registry — Service Worker (100% Offline App Shell)
-const CACHE_NAME = 'productive-registry-v1.1.0';
+const CACHE_NAME = 'productive-registry-v1.2.1';
 
 const PRECACHE_ASSETS = [
   './',
@@ -8,6 +8,8 @@ const PRECACHE_ASSETS = [
   './css/styles.css',
   './js/constants.js',
   './js/presets.js',
+  './js/firebase.js',
+  './js/jarvis.js',
   './js/state.js',
   './js/engine.js',
   './js/timer.js',

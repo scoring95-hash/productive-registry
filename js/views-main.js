@@ -15,7 +15,15 @@ import {
   renderWeeklyFocusChart, renderDonutMeter, renderStackedBudgetBar, renderSplitBar,
 } from './charts.js';
 
-export function renderOnboarding(selectedPresetId = 'jee-boards', customName = '') {
+export function renderOnboarding(selectedPresetId = 'jee-boards', customName = '', authState = {}) {
+  const {
+    user = null,
+    syncState = 'signed-out',
+    legacyCount = 0,
+    signInError = '',
+    needsStandalone = false,
+  } = authState;
+
   const cards = PRESET_LIST.map((p, idx) => `
     <button type="button" class="preset-card ${idx === 4 ? 'wide' : ''} ${selectedPresetId === p.id ? 'selected' : ''}" data-action="pick-preset" data-preset="${p.id}">
       <div class="row-between" style="width:100%;">
@@ -31,25 +39,61 @@ export function renderOnboarding(selectedPresetId = 'jee-boards', customName = '
     </button>
   `).join('');
 
+  const standaloneUrl = typeof window !== 'undefined' ? window.location.href : './';
+
   return `
     <div class="onboarding-screen">
       <div class="onboarding-wrap">
-        <div class="row-between">
+        <div class="row-between" style="flex-wrap:wrap;gap:10px;">
           <div class="brand" style="padding:0;">
             <img src="./icons/icon-96.png" alt="" class="brand-mark" width="34" height="34">
             <div class="brand-text">
               <span class="brand-name">Productive Registry</span>
-              <span class="brand-sub">Web App · Local &amp; Private</span>
+              <span class="brand-sub">Synced across devices</span>
             </div>
           </div>
-          <button type="button" class="btn btn-secondary btn-sm" data-action="open-import">
-            ${icon('upload', 'icon-sm')} Import Backup
-          </button>
+          <div class="row-wrap">
+            ${user ? `
+              <span class="chip chip-good">${icon('check', 'icon-sm')} ${esc(user.email || user.displayName || 'Signed in')}</span>
+              <button type="button" class="btn btn-secondary btn-sm" data-action="open-import">${icon('upload', 'icon-sm')} Import JSON</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-action="sign-out-google">Sign out</button>
+            ` : `
+              <button type="button" class="btn btn-secondary btn-sm" data-action="sign-in-google">
+                ${icon('user', 'icon-sm')} Sign in with Google
+              </button>
+            `}
+          </div>
         </div>
+
+        ${syncState === 'loading' ? `
+          <div class="card advisor-item tone-info">
+            <span class="small bold">Loading your synced workspace…</span>
+          </div>
+        ` : ''}
+
+        ${signInError ? `
+          <div class="advisor-item tone-warn" role="alert">
+            <div class="stack-sm" style="gap:2px;flex:1;min-width:200px;">
+              <span class="small bold">Could not complete sign-in</span>
+              <span class="xs muted">${esc(signInError)}</span>
+            </div>
+            ${needsStandalone ? `<a class="btn btn-sm btn-primary" href="${esc(standaloneUrl)}" target="_blank" rel="noopener noreferrer">Open in Browser to Sign In</a>` : ''}
+          </div>
+        ` : ''}
+
+        ${user && legacyCount > 0 ? `
+          <div class="card advisor-item tone-good">
+            <div class="stack-sm" style="gap:2px;flex:1;min-width:200px;">
+              <span class="small bold">Found ${legacyCount} previous local profile${legacyCount === 1 ? '' : 's'} on this browser</span>
+              <span class="xs muted">Import them into your account so they sync to every device.</span>
+            </div>
+            <button type="button" class="btn btn-sm btn-primary" data-action="import-legacy-local">Import to Account</button>
+          </div>
+        ` : ''}
 
         <div class="onboarding-hero">
           <h1>Daily discipline, shaped to your life.</h1>
-          <p>Choose a starting preset. You can toggle every module on or off, rename tabs, add profiles, or switch presets later without losing any data.</p>
+          <p>Explore the presets below. Sign in with Google when you launch to save and sync your routines across phone, tablet, and laptop.</p>
         </div>
 
         <div class="preset-grid">${cards}</div>
@@ -60,8 +104,8 @@ export function renderOnboarding(selectedPresetId = 'jee-boards', customName = '
             <input type="text" class="input" id="onboard-profile-name" maxlength="40"
               placeholder="e.g. Personal, Aarav, Class 12 Prep" value="${esc(customName)}">
           </label>
-          <button type="button" class="btn btn-primary" style="min-width:200px;" data-action="finish-onboarding">
-            Launch Registry ${icon('arrowRight', 'icon-sm')}
+          <button type="button" class="btn btn-primary" style="min-width:220px;" data-action="finish-onboarding">
+            ${user ? 'Launch Registry' : 'Sign in & Launch'} ${icon('arrowRight', 'icon-sm')}
           </button>
         </div>
       </div>

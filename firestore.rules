@@ -1,0 +1,127 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - Collection /profiles/{profileId} (ID: ^[a-zA-Z0-9_-]+$, max 100 chars):
+//     ownerId: string (required, immutable, == request.auth.uid, size <= 128)
+//     profileId: string (required, immutable, == document ID, pattern ^[a-zA-Z0-9_-]+$, size <= 100)
+//     name: string (required, size 1..60)
+//     presetId: string (required, enum: jee-boards | boards-only | junior-student | discipline-lifestyle | blank)
+//     schemaVersion: int (required, 1..10)
+//     payloadJson: string (required, size 2..900000)
+//     createdAt: string (optional, immutable, size <= 40)
+//     updatedAt: string (required, size 1..40)
+// - Collection /userPreferences/{userId} (ID: Firebase Auth UID):
+//     ownerId: string (required, immutable, == userId == request.auth.uid, size <= 128)
+//     theme: string (required, enum: light | dark | focus)
+//     activeProfileId: string (optional, size <= 100)
+//     notificationsJson: string (optional, size <= 4000)
+//     updatedAt: string (required, size 1..40)
+//
+// Access Matrix:
+// - /profiles/{profileId}:
+//     get, list: owner only (resource.data.ownerId == request.auth.uid)
+//     create: owner only (request.resource.data.ownerId == request.auth.uid && profileId == doc ID && valid schema)
+//     update: owner only (ownerId, profileId, createdAt immutable && valid schema)
+//     delete: owner only (resource.data.ownerId == request.auth.uid)
+// - /userPreferences/{userId}:
+//     get, delete: owner only (request.auth.uid == userId)
+//     list: denied (direct per-user doc read only)
+//     create: owner only (request.auth.uid == userId && ownerId == userId && valid schema)
+//     update: owner only (request.auth.uid == userId && ownerId immutable && valid schema)
+// - All other paths: denied by default.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidProfile(data, profileId) {
+      return hasRequiredFields(['ownerId', 'profileId', 'name', 'presetId', 'schemaVersion', 'payloadJson', 'updatedAt'])
+        && hasOnlyAllowedFields(['ownerId', 'profileId', 'name', 'presetId', 'schemaVersion', 'payloadJson', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.profileId is string
+        && data.profileId == profileId
+        && data.profileId.size() >= 1
+        && data.profileId.size() <= 100
+        && data.profileId.matches('^[a-zA-Z0-9_-]+$')
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 60
+        && data.presetId is string
+        && data.presetId in ['jee-boards', 'boards-only', 'junior-student', 'discipline-lifestyle', 'blank']
+        && data.schemaVersion is int
+        && data.schemaVersion >= 1
+        && data.schemaVersion <= 10
+        && data.payloadJson is string
+        && data.payloadJson.size() >= 2
+        && data.payloadJson.size() <= 900000
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 40))
+        && data.updatedAt is string
+        && data.updatedAt.size() >= 1
+        && data.updatedAt.size() <= 40;
+    }
+
+    function isValidPreferences(data, userId) {
+      return hasRequiredFields(['ownerId', 'theme', 'updatedAt'])
+        && hasOnlyAllowedFields(['ownerId', 'theme', 'activeProfileId', 'notificationsJson', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.theme is string
+        && data.theme in ['light', 'dark', 'focus']
+        && (!('activeProfileId' in data) || (data.activeProfileId is string && data.activeProfileId.size() <= 100))
+        && (!('notificationsJson' in data) || (data.notificationsJson is string && data.notificationsJson.size() <= 4000))
+        && data.updatedAt is string
+        && data.updatedAt.size() >= 1
+        && data.updatedAt.size() <= 40;
+    }
+
+    match /profiles/{profileId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidProfile(request.resource.data, profileId);
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && isValidProfile(request.resource.data, profileId)
+        && areImmutableFieldsUnchanged(['ownerId', 'profileId', 'createdAt']);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /userPreferences/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidPreferences(request.resource.data, userId);
+      allow update: if isOwner(userId)
+        && resource.data.ownerId == userId
+        && isValidPreferences(request.resource.data, userId)
+        && areImmutableFieldsUnchanged(['ownerId']);
+      allow delete: if isOwner(userId);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
